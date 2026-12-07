@@ -133,7 +133,9 @@
 		"add": "Add to queue",
 		"remove": "Remove from queue",
 		"moveUp": "Move up in queue",
-		"moveDown": "Move down in queue"
+		"moveDown": "Move down in queue",
+		"nowPlaying": "Now playing",
+		"showNowPlaying": "Show the playing video"
 	},
 	"subscriptions": {
 		"manageSubscriptions": "Manage subscriptions"

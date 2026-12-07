@@ -215,7 +215,8 @@
 	});
 
 	function onVideoSelected() {
-		if (queueAction === 'remove') removeVideoFromQueue(video.videoId);
+		// Fork: opening a queued video keeps it in the queue; it leaves only when it plays to the end
+		// or is removed explicitly, so "next" can continue from its position.
 		playerState.set(undefined);
 	}
 </script>
