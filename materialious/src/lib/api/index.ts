@@ -86,7 +86,14 @@ import {
 	deleteUnsubscribeInvidious,
 	postSubscribeInvidious
 } from './invidious/subscribe';
-import { postHistoryInvidious } from './invidious/history';
+// Fork: history is read from and written to the signed-in Invidious account.
+import { isInvidiousSyncActive } from '#lib/fork/invidiousSync';
+import {
+	clearInvidiousHistory,
+	getInvidiousWatchHistory,
+	markUnwatchedInvidious,
+	markWatchedInvidious
+} from '#lib/fork/invidiousHistory';
 import {
 	addPlaylistVideoInvidious,
 	deletePersonalPlaylistInvidious,
@@ -347,6 +354,15 @@ export async function getWatchHistory(
 		return getWatchHistoryBackend(options);
 	}
 
+	// Fork: Invidious history is the source of truth; this browser's entries add progress.
+	if (isInvidiousSyncActive()) {
+		try {
+			return await getInvidiousWatchHistory(options, (ids) => localDb.watchHistory.bulkGet(ids));
+		} catch (error) {
+			console.error('[history sync] Invidious history unavailable, using local:', error);
+		}
+	}
+
 	let watchHistory = await localDb.watchHistory.toArray();
 	watchHistory.sort((a, b) => b.watched.getTime() - a.watched.getTime());
 
@@ -392,6 +408,8 @@ export async function deleteWatchHistory() {
 		return deleteWatchHistoryBackend();
 	}
 
+	if (isInvidiousSyncActive()) await clearInvidiousHistory(); // Fork
+
 	await localDb.watchHistory.clear();
 }
 
@@ -399,6 +417,8 @@ export async function deleteWatchHistoryItem(videoId: string) {
 	if (isMaterialiousAccountActive()) {
 		return deleteWatchHistoryItemBackend(videoId);
 	}
+
+	if (isInvidiousSyncActive()) await markUnwatchedInvidious(videoId); // Fork
 
 	await localDb.watchHistory.delete(videoId);
 }
@@ -414,7 +434,12 @@ export async function updateWatchHistory(
 		return updateWatchHistoryBackend(videoId, progress);
 	}
 
-	if (get(invidiousAuthStore)) postHistoryInvidious(videoId, fetchOptions);
+	// Fork: post once per page load instead of on every 60 s progress save.
+	if (isInvidiousSyncActive()) {
+		markWatchedInvidious(videoId).catch((error) =>
+			console.error('[history sync] mark watched failed:', error)
+		);
+	}
 
 	await localDb.watchHistory.update(videoId, { progress, watched: new Date() });
 }
@@ -424,6 +449,13 @@ export async function saveWatchHistory(video: ThumbnailVideo, progress: number =
 
 	if (isMaterialiousAccountActive()) {
 		return saveWatchHistoryBackend(video, progress);
+	}
+
+	// Fork: record the watch on Invidious as soon as it starts (or is marked watched).
+	if (isInvidiousSyncActive()) {
+		markWatchedInvidious(video.videoId).catch((error) =>
+			console.error('[history sync] mark watched failed:', error)
+		);
 	}
 
 	if (await localDb.watchHistory.get(video.videoId)) return;

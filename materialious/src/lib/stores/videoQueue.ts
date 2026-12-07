@@ -1,4 +1,6 @@
 import { writable, type Writable } from 'svelte/store';
+import { persist } from '@macfja/svelte-persistent-store';
+import { createStorage } from './storage';
 
 export interface QueuedVideo {
 	videoId: string;
@@ -8,7 +10,12 @@ export interface QueuedVideo {
 	viewCountText?: string;
 }
 
-export const videoQueueStore: Writable<QueuedVideo[]> = writable([]);
+// Fork: persisted so the queue survives reloads; also mirrored to Invidious (src/lib/fork/queueSync.ts).
+export const videoQueueStore: Writable<QueuedVideo[]> = persist(
+	writable([]),
+	createStorage(),
+	'videoQueue'
+);
 
 export function addVideoToQueue(video: QueuedVideo): void {
 	videoQueueStore.update((queue) =>

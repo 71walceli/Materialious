@@ -7,7 +7,6 @@ import {
 	playerDefaultQualityStore,
 	playerPlaylistHistory,
 	playerState,
-	takeNextQueuedVideo,
 	playlistSettingsStore
 } from '#lib/store';
 import { goto } from '$app/navigation';
@@ -15,6 +14,7 @@ import { resolveWatchPath } from '#lib/paths';
 import { loadEntirePlaylist } from '#lib/playlist';
 import { isAndroidTv, unsafeRandomItem } from '#lib/utils';
 import { isItemFiltered } from '#lib/filtering/index';
+import { nextQueuedVideo, previousQueuedVideo } from '#lib/fork/queueNav';
 import type shaka from 'shaka-player/dist/shaka-player.ui';
 import ISO6391 from 'iso-639-1';
 import {
@@ -27,7 +27,15 @@ export const playbackRates = [
 ];
 export const playerDoubleTapSeek = 10.0;
 
-export function goToPreviousVideo(playlistId: string | null) {
+// Fork: `currentVideoId` lets the queue step back to the previous queued video.
+export function goToPreviousVideo(playlistId: string | null, currentVideoId?: string) {
+	const queuedVideo = currentVideoId ? previousQueuedVideo(currentVideoId) : undefined;
+	if (queuedVideo) {
+		playerState.set(undefined);
+		goto(resolveWatchPath(queuedVideo.videoId), { replace: isAndroidTv() });
+		return;
+	}
+
 	const previousVideos = get(playerPlaylistHistory);
 	if (previousVideos.length > 1) {
 		playerState.set(undefined);
@@ -37,8 +45,14 @@ export function goToPreviousVideo(playlistId: string | null) {
 	}
 }
 
-export async function goToNextVideo(video: VideoPlay, playlistId: string | null) {
-	const queuedVideo = takeNextQueuedVideo();
+// Fork: `finished` means the video played to the end, so it leaves the queue; otherwise it stays.
+// `explicit` (next-track media key) plays the first recommendation even when autoplay is off.
+export async function goToNextVideo(
+	video: VideoPlay,
+	playlistId: string | null,
+	options: { finished?: boolean; explicit?: boolean } = {}
+) {
+	const queuedVideo = nextQueuedVideo(video.videoId, options.finished ?? false);
 	if (queuedVideo) {
 		playerState.set(undefined);
 		goto(resolveWatchPath(queuedVideo.videoId), {
@@ -48,7 +62,7 @@ export async function goToNextVideo(video: VideoPlay, playlistId: string | null)
 	}
 
 	if (!playlistId) {
-		if (get(playerAutoplayNextByDefaultStore)) {
+		if (options.explicit || get(playerAutoplayNextByDefaultStore)) {
 			const nextVideo = video.recommendedVideos.find((v) => !isItemFiltered(v));
 			if (nextVideo) {
 				goto(resolveWatchPath(nextVideo.videoId), {

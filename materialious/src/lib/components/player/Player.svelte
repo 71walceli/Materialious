@@ -1200,14 +1200,13 @@
 					playerElement.currentTime = 0;
 				}
 			});
-			if (data.playlistId) {
-				await MediaSession.setActionHandler({ action: 'nexttrack' }, () =>
-					goToNextVideo(data.video, data.playlistId!)
-				);
-				await MediaSession.setActionHandler({ action: 'previoustrack' }, () =>
-					goToPreviousVideo(data.playlistId!)
-				);
-			}
+			// Fork: media keys always switch videos (queue, playlist or recommendations).
+			await MediaSession.setActionHandler({ action: 'nexttrack' }, () =>
+				goToNextVideo(data.video, data.playlistId, { explicit: true })
+			);
+			await MediaSession.setActionHandler({ action: 'previoustrack' }, () =>
+				goToPreviousVideo(data.playlistId, data.video.videoId)
+			);
 
 			playerElement?.addEventListener('play', () => {
 				MediaSession.setPlaybackState({ playbackState: 'playing' });
@@ -1277,15 +1276,14 @@
 				playerElement.currentTime = 0;
 			});
 
-			if (data.playlistId) {
-				navigator.mediaSession.setActionHandler('previoustrack', () => {
-					goToPreviousVideo(data.playlistId);
-				});
+			// Fork: media keys always switch videos (queue, playlist or recommendations).
+			navigator.mediaSession.setActionHandler('previoustrack', () => {
+				goToPreviousVideo(data.playlistId, data.video.videoId);
+			});
 
-				navigator.mediaSession.setActionHandler('nexttrack', async () => {
-					await goToNextVideo(data.video, data.playlistId);
-				});
-			}
+			navigator.mediaSession.setActionHandler('nexttrack', async () => {
+				await goToNextVideo(data.video, data.playlistId, { explicit: true });
+			});
 		}
 
 		Mousetrap.bind($keybindStore.togglePlay, () => {
@@ -1369,7 +1367,8 @@
 			playerCurrentPlaybackState = false;
 			playerIsBuffering = false;
 			await releaseKeepAwake();
-			await goToNextVideo(data.video, data.playlistId);
+			// Fork: played to the end, so it leaves the queue.
+			await goToNextVideo(data.video, data.playlistId, { finished: true });
 		});
 
 		playerElement?.addEventListener('playing', async () => {

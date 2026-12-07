@@ -50,7 +50,8 @@
 		<button
 			class="circle surface-container-highest"
 			title={$_('playlist.previous')}
-			onclick={() => goToPreviousVideo(activePlayer.data.playlistId)}
+			onclick={() =>
+				goToPreviousVideo(activePlayer.data.playlistId, activePlayer.data.video.videoId)}
 		>
 			<i>skip_previous</i>
 		</button>

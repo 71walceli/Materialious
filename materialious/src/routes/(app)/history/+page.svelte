@@ -3,6 +3,7 @@
 	import InfiniteLoading, { type InfiniteEvent } from '#lib/components/InfiniteLoading.svelte';
 	import { _ } from '#lib/i18n/index';
 	import { deleteWatchHistory, getWatchHistory } from '#lib/api/index';
+	import { isInvidiousSyncActive } from '#lib/fork/invidiousSync';
 
 	let { data } = $props();
 	let multipleActions = $state(false);
@@ -21,6 +22,13 @@
 	}
 
 	async function deleteHistory() {
+		// Fork: history is shared with Invidious, so clearing it is not just local.
+		if (
+			isInvidiousSyncActive() &&
+			!confirm('This deletes your whole watch history on Invidious too. Continue?')
+		) {
+			return;
+		}
 		await deleteWatchHistory();
 		data.videos = [];
 	}

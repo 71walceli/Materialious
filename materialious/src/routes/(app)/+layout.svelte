@@ -50,6 +50,7 @@
 	import { configBackendCache } from '#lib/stores/backend';
 	import WatchParty from '#lib/components/WatchParty.svelte';
 	import VideoQueue from '#lib/components/VideoQueue.svelte';
+	import { startForkSync } from '#lib/fork/index';
 
 	let { children } = $props();
 
@@ -178,6 +179,8 @@
 	}
 
 	onMount(async () => {
+		startForkSync(); // Fork: queue and history sync with Invidious.
+
 		if ($invidiousAuthStore && !isYTBackend()) {
 			void loadNotifications();
 		}
@@ -247,10 +250,8 @@
 			return false;
 		}
 
-		if (page.url.pathname.includes('/watch')) {
-			window.history.back();
-			return false;
-		}
+		// Fork: Escape no longer leaves the watch page (it used to call history.back()). Open
+		// menus and dialogs are closed by src/lib/fork/escapeKey.ts before this binding runs.
 	});
 
 	Mousetrap.bind($keybindStore.pageBack, () => {
