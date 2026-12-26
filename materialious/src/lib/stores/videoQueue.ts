@@ -8,6 +8,8 @@ export interface QueuedVideo {
 	author: string;
 	thumbnail?: string;
 	viewCountText?: string;
+	// Fork: needed for the thumbnail's watch-progress bar (unknown length showed a full bar).
+	lengthSeconds?: number;
 }
 
 // Fork: persisted so the queue survives reloads; also mirrored to Invidious (src/lib/fork/queueSync.ts).

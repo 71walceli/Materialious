@@ -74,6 +74,7 @@ async function pull(): Promise<void> {
 		videoId: video.videoId,
 		title: video.title,
 		author: video.author,
+		lengthSeconds: video.lengthSeconds,
 		thumbnail: thumbnailFor(video.videoId)
 	}));
 	// Keep videos queued in this browser that the server doesn't have yet (e.g. added offline).

@@ -17,7 +17,8 @@
 		filterContentUrlAutoUpdateStore,
 		addVideoToQueue,
 		removeVideoFromQueue,
-		playerState
+		playerState,
+		watchHistoryEnabledStore
 	} from '#lib/store';
 	import { relativeTimestamp } from '#lib/time';
 	import { queueGetWatchHistory } from '#lib/api/historyPool';
@@ -208,6 +209,21 @@
 		};
 	});
 
+	// Fork: the saved progress of the playing video lags behind (saved on pause, every 60 s and
+	// when the player closes), and the history lookup above runs only once. Follow the player so
+	// this video's bar shows how far it has been watched, also on the feed under the mini-player.
+	$effect(() => {
+		const element = $playerState?.playerElement;
+		if (!element || !$watchHistoryEnabledStore) return;
+		if ($playerState?.data.video.videoId !== video.videoId) return;
+		const sync = () => {
+			if (element.currentTime > 0) progress = element.currentTime.toString();
+		};
+		sync();
+		element.addEventListener('timeupdate', sync);
+		return () => element.removeEventListener('timeupdate', sync);
+	});
+
 	onDestroy(() => {
 		removeEventListener('resize', disableSideways);
 		thumbnailObserver.disconnect();
@@ -252,6 +268,7 @@
 								title: video.title,
 								author: video.author,
 								thumbnail,
+								lengthSeconds: video.lengthSeconds, // Fork
 								viewCountText:
 									'viewCountText' in video
 										? video.viewCountText
@@ -467,7 +484,8 @@
 					{/if}
 				{/if}
 			</div>
-			{#if progress}
+			<!-- Fork: without a known length the bar would always look full. -->
+			{#if progress && video.lengthSeconds > 0}
 				<progress
 					class="absolute right bottom"
 					style="z-index: 1;"

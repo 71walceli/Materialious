@@ -20,6 +20,8 @@
 		nowPlaying ? $videoQueueStore.some((video) => video.videoId === nowPlaying.videoId) : false
 	);
 	let isPlaying = $state(false);
+	let playedSeconds = $state(0);
+	let durationSeconds = $state(0);
 
 	$effect(() => {
 		const element = $playerState?.playerElement;
@@ -27,9 +29,13 @@
 			isPlaying = false;
 			return;
 		}
-		const sync = () => (isPlaying = !element.paused && !element.ended);
+		const sync = () => {
+			isPlaying = !element.paused && !element.ended;
+			playedSeconds = element.currentTime;
+			durationSeconds = Number.isFinite(element.duration) ? element.duration : 0;
+		};
 		sync();
-		const events = ['play', 'playing', 'pause', 'ended', 'emptied'];
+		const events = ['play', 'playing', 'pause', 'ended', 'emptied', 'timeupdate', 'durationchange'];
 		events.forEach((name) => element.addEventListener(name, sync));
 		return () => events.forEach((name) => element.removeEventListener(name, sync));
 	});
@@ -86,7 +92,7 @@
 			title: video.title,
 			author: video.author,
 			authorId: '',
-			lengthSeconds: 0,
+			lengthSeconds: video.lengthSeconds ?? 0,
 			viewCountText: video.viewCountText ?? '',
 			videoThumbnails: [
 				{
@@ -117,17 +123,26 @@
 {#snippet nowPlayingCard()}
 	{#if nowPlaying}
 		<div class="now-playing">
-			<button
-				class="now-playing-thumbnail transparent no-padding no-round"
-				title={$_('queue.showNowPlaying')}
-				aria-label={$_('queue.showNowPlaying')}
-				onclick={showNowPlaying}
-			>
-				<img src={nowPlayingThumbnail()} alt="" loading="lazy" />
-				<span class="now-playing-badge primary">
-					<i class="small">equalizer</i>{$_('queue.nowPlaying')}
-				</span>
-			</button>
+			<div class="now-playing-media">
+				<button
+					class="now-playing-thumbnail transparent no-padding no-round"
+					title={$_('queue.showNowPlaying')}
+					aria-label={$_('queue.showNowPlaying')}
+					onclick={showNowPlaying}
+				>
+					<img src={nowPlayingThumbnail()} alt="" loading="lazy" />
+					<span class="now-playing-badge primary">
+						<i class="small">equalizer</i>{$_('queue.nowPlaying')}
+					</span>
+				</button>
+				{#if durationSeconds > 0}
+					<progress
+						class="absolute left bottom now-playing-progress"
+						value={playedSeconds}
+						max={durationSeconds}
+					></progress>
+				{/if}
+			</div>
 			<div class="now-playing-details max">
 				<button class="now-playing-title transparent no-padding no-round" onclick={showNowPlaying}>
 					{nowPlaying.title}
@@ -246,15 +261,21 @@
 		padding: 0.5rem;
 	}
 
-	.now-playing-thumbnail {
+	.now-playing-media {
 		position: relative;
 		flex: 0 0 auto;
 		width: 12.5rem;
 		max-width: 45%;
-		height: auto;
 		aspect-ratio: 16 / 9;
 		overflow: hidden;
 		border-radius: 0.5rem;
+	}
+
+	.now-playing-thumbnail {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		margin: 0;
 	}
 
 	/* BeerCSS sizes images inside buttons as icons; show a full thumbnail instead. */
@@ -273,13 +294,18 @@
 	.now-playing-badge {
 		position: absolute;
 		left: 0.25rem;
-		bottom: 0.25rem;
+		bottom: 0.5rem;
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
 		padding: 0.1rem 0.4rem;
 		border-radius: 0.25rem;
 		font-size: 0.75rem;
+	}
+
+	.now-playing-progress {
+		z-index: 1;
+		width: 100%;
 	}
 
 	.now-playing-details {
